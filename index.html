@@ -2,12 +2,12 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f6fa"><title>文本批次清洗助手</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172033;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:980px;margin:auto;padding:22px 14px}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}h1{font-size:22px;margin:0}.muted{color:#687386;font-size:12px}.pill{background:#e9f8ef;color:#12834a;padding:5px 10px;border-radius:20px;font-size:12px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}.card{background:white;border:1px solid #e5e9f0;border-radius:16px;padding:16px;margin-bottom:16px;min-width:0}h2{font-size:16px;margin:0 0 12px}textarea{width:100%;height:230px;padding:12px;border:1px solid #e5e9f0;border-radius:10px;font:14px/1.7 monospace}input{width:100%;padding:10px;border:1px solid #e5e9f0;border-radius:9px}button{border:0;border-radius:9px;padding:10px 14px;background:#315efb;color:white;font-weight:700;cursor:pointer}button.alt{background:#edf1ff;color:#294bd1}button.gray{background:#f1f3f7;color:#354052}button.red{background:#fff0f0;color:#c43d48}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:10px}.stats{display:flex;gap:10px;margin:10px 0}.stat{background:#f7f8fb;border-radius:10px;padding:9px 12px;flex:1}.stat b{font-size:22px;display:block}.fields{display:flex;gap:10px}.fields label{flex:1;font-size:12px;color:#687386}.fields input{display:block;margin-top:4px}.preview{white-space:pre-wrap;overflow:auto;max-height:260px;background:#fafbfe;border:1px solid #e5e9f0;border-radius:10px;padding:12px;margin-top:12px;font-size:13px}.batch{border:1px solid #e5e9f0;border-radius:12px;padding:12px;margin:9px 0;cursor:pointer}.batch.active{border-color:#9db0ff;background:#f8f9ff}.bar{height:6px;background:#edf0f5;border-radius:9px;margin:8px 0}.bar i{display:block;height:100%;background:#16a05a;border-radius:9px}.tag{font-size:11px;color:#12834a}.search{margin:8px 0 12px}.batch-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}.video-link{font-size:12px;word-break:break-all;color:#315efb}.notice{background:#f7f8fb;border-radius:9px;padding:10px;color:#687386;font-size:12px;margin-top:12px}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#182235;color:white;padding:10px 15px;border-radius:10px;opacity:0;transition:.2s}.toast.on{opacity:1}@media(max-width:700px){.grid{grid-template-columns:1fr}h1{font-size:19px}}
-button:disabled{opacity:.45;cursor:not-allowed}#account .fields{max-width:600px}#syncNote{margin-top:8px;overflow-wrap:anywhere}#account [hidden]{display:none!important}@media(max-width:420px){#account .fields{flex-direction:column}}input,textarea{font-size:16px}.link-editor{display:flex;gap:6px;align-items:center;margin:6px 0;min-width:0}.link-editor input{flex:1;min-width:0;width:0;font-size:16px;padding:8px}.link-editor button{flex:none;padding:8px 10px;white-space:nowrap}.link-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px}.link-tools button{padding:6px 10px;font-size:12px}.link-hint{font-size:12px;color:#687386}@media(max-width:420px){.link-editor{flex-wrap:wrap}.link-editor input{flex-basis:100%}}</style>
+button:disabled{opacity:.45;cursor:not-allowed}#account .fields{max-width:600px}#syncNote{margin-top:8px;overflow-wrap:anywhere}#account [hidden]{display:none!important}@media(max-width:420px){#account .fields{flex-direction:column}}input,textarea{font-size:16px}.link-editor{display:flex;gap:6px;align-items:center;margin:6px 0;min-width:0}.link-editor input{flex:1;min-width:0;width:0;font-size:16px;padding:8px}.link-editor button{flex:none;padding:8px 10px;white-space:nowrap}.link-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px}.link-tools button{padding:6px 10px;font-size:12px}.link-hint{font-size:12px;color:#687386}@media(max-width:420px){.link-editor{flex-wrap:wrap}.link-editor input{flex-basis:100%}}#batchPager[hidden]{display:none}.toast{pointer-events:none}</style>
 <div class="wrap"><header class="head"><div><h1>文本批次清洗助手</h1><div class="muted">逐行识别 · 范围复制 · 批次留存</div></div><span class="pill" id="syncState">本机模式</span></header>
 <section class="card" id="account"><h2>跨设备同步</h2><div id="loginFields"><div class="fields"><label>邮箱<input id="email" type="email" autocomplete="username"></label><label>密码<input id="password" type="password" autocomplete="current-password"></label></div><div class="row"><button id="login">登录云同步</button><span class="muted">未登录时仍可使用原有的本机批次。</span></div></div><div id="accountFields" hidden><div class="muted" id="accountName"></div><div class="row"><button id="refresh" class="alt">立即同步</button><button id="migrate" class="alt">导入本机历史</button><button id="logout" class="gray">退出登录</button></div></div><div class="muted" id="syncNote" aria-live="polite"></div></section><div class="grid"><main>
-<section class="card"><h2>① 粘贴新文本</h2><textarea id="src" placeholder="从微信、Word 或 TXT 复制后粘贴……"></textarea><div class="stats"><div class="stat"><b id="cnt">0</b><span class="muted">原始条数</span></div><div class="stat"><b id="uniqueCnt">0</b><span class="muted">去重后条数</span></div><div class="stat"><b id="dupes">0</b><span class="muted">重复条数</span></div></div><label class="muted" style="display:block;margin-top:10px">视频链接（可选，粘贴抖音等视频分享链接）<input id="videoUrl" type="url" placeholder="https://..." style="display:block;margin-top:4px"></label><div class="row"><button id="save">保存为新批次</button><button class="gray" id="clear">清空输入</button></div><p class="muted">每一行算一条；保存后仅保留清洗后的内容，不保存原始文本。</p></section>
+<section class="card"><h2>① 粘贴新文本</h2><textarea id="src" placeholder="从微信、Word 或 TXT 复制后粘贴……"></textarea><div class="stats"><div class="stat"><b id="cnt">0</b><span class="muted">原始条数</span></div><div class="stat"><b id="uniqueCnt">0</b><span class="muted">去重后条数</span></div><div class="stat"><b id="dupes">0</b><span class="muted">重复条数</span></div></div><label class="muted" style="display:block;margin-top:10px">视频链接（可选，粘贴抖音等视频分享链接）<input id="videoUrl" type="url" placeholder="https://..." style="display:block;margin-top:4px"></label><div class="row"><button id="save">保存为新批次</button><button class="alt" id="directCopy">清洗后直接复制</button><button class="gray" id="clear">清空输入</button></div><p class="muted">每行算一条。直接复制不会保存批次或上传；保存批次仅保留清洗后的内容。</p></section>
 <section class="card"><h2>② 选择复制范围 <span class="muted" id="meta"></span></h2><div class="fields"><label>从第几条<input id="from" type="number" min="1" value="1"></label><label>到第几条<input id="to" type="number" min="1" value="1"></label></div><div class="fields" style="margin-top:10px"><label>本次选择数量<input id="qty" type="number" min="1" value="30"></label></div><div class="row"><button id="copyNext">复制下一批（按数量）</button><button id="copy">复制指定范围</button><button class="alt" id="all">复制全部未处理</button></div><div class="muted" id="status"></div><div class="preview" id="preview">清洗预览显示在这里。</div><h2 style="margin-top:14px">复制记录</h2><div id="history" class="muted">暂无记录</div></section>
-</main><aside class="card"><div class="row" style="justify-content:space-between;margin:0 0 10px"><h2>③ 已保存批次</h2><button class="red" id="clearAll">清除全部</button></div><input id="search" class="search" type="search" placeholder="搜索视频链接或批次名称"><div id="batches" class="muted">还没有保存的批次</div><div class="notice">未登录时仅本机保存；登录后仅将清洗后的已保存批次及操作记录同步至你的账户。原始输入不会上传。</div></aside></div></div><div id="toast" class="toast"></div>
+</main><aside class="card"><div class="row" style="justify-content:space-between;margin:0 0 10px"><h2>③ 已保存批次</h2><button class="red" id="clearAll">清除全部</button></div><input id="search" class="search" type="search" placeholder="搜索视频链接或批次名称"><div id="batches" class="muted">还没有保存的批次</div><div id="batchPager" class="row" hidden><span id="batchPageInfo" class="muted"></span><button class="alt" id="showMore" type="button">加载更多</button></div><div class="notice">未登录时仅本机保存；登录后仅将清洗后的已保存批次及操作记录同步至你的账户。原始输入不会上传。</div></aside></div></div><div id="toast" class="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <script>
 window.addEventListener("DOMContentLoaded",()=>{
@@ -17,6 +17,7 @@ const K='textBatchCleaner_v2', $=id=>document.getElementById(id);
 let data=[],active=null,user=null,client=null,channel=null,busy=false,ready=true,timer=null,refreshWanted=false;
 const linkDrafts=new Map();
 let reading=false,revision=0,pendingSnapshot=null,applyTimer=null,lastGesture=0,pointerHeld=false;
+let batchLimit=25,statsTimer=null,statsCache=null,searchTimer=null,cacheTimer=null,lastSyncAt=0,needsFull=true;const dirty=new Set(),doneCache=new WeakMap(),rangeCache=new WeakMap();
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
 const put=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 const local=()=>{const a=read(K,[]);return Array.isArray(a)?a:[]};
@@ -29,10 +30,10 @@ function clean(s){return s.trim().replace(/^(?:[▪■□•·●○◆◇]+\s*)
 function parse(s){return s.replace(/\\r\\n|\\n|\\r/g,'\n').split(/\r\n|\n|\r/).map(clean).filter(Boolean)}
 function analyze(s){const raw=parse(s),seen=new Set(),lines=[];for(const line of raw){const key=line.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();if(!seen.has(key)){seen.add(key);lines.push(line)}}return {lines,originalCount:raw.length,duplicateCount:raw.length-lines.length}}
 function covered(b){const set=new Set();for(const r of b.ranges||[])for(let i=Math.max(1,+r.a);i<=Math.min(rows(b).length,+r.b);i++)set.add(i);return [...set]}
-function doneSet(b){return new Set((Array.isArray(b.doneIndices)?b.doneIndices:covered(b)).map(Number).filter(i=>Number.isInteger(i)&&i>=1&&i<=rows(b).length))}
+function doneSet(b){const source=Array.isArray(b.doneIndices)?b.doneIndices:b.ranges,old=doneCache.get(b);if(old&&old.source===source&&old.n===rows(b).length)return old.set;const set=new Set((Array.isArray(b.doneIndices)?b.doneIndices:covered(b)).map(Number).filter(i=>Number.isInteger(i)&&i>=1&&i<=rows(b).length));doneCache.set(b,{source,n:rows(b).length,set});return set}
 function sorted(s){return [...s].sort((a,b)=>a-b)}
 function segments(ids){let out=[];for(const i of sorted(new Set(ids))){const last=out[out.length-1];if(last&&i===last.b+1)last.b=i;else out.push({a:i,b:i})}return out}
-function rangeText(b){return segments(doneSet(b)).map(r=>r.a===r.b?String(r.a):r.a+'–'+r.b).join('、')||'尚未复制'}
+function rangeText(b){const set=doneSet(b);if(!rangeCache.has(set))rangeCache.set(set,segments(set).map(r=>r.a===r.b?String(r.a):r.a+'–'+r.b).join('、')||'尚未复制');return rangeCache.get(set)}
 function next(b){const set=doneSet(b);for(let i=1;i<=rows(b).length;i++)if(!set.has(i))return i;return rows(b).length+1}
 function current(){return data.find(b=>b.id===active)}
 function select(b){active=b?.id??null;$('from').value=b?next(b):1;$('to').value=b?rows(b).length:1}
@@ -45,12 +46,13 @@ const box=$('batches'),focused=document.activeElement,focusId=focused?.dataset?.
 box.replaceChildren();let q=$('search').value.trim().toLowerCase();
 const shown=data.filter(b=>!q||String(b.name).toLowerCase().includes(q)||String(b.videoUrl||'').toLowerCase().includes(q));
 if(!shown.length)box.textContent=data.length?'没有找到匹配的批次':'还没有保存的批次';
+const visible=shown.slice(0,batchLimit);$('batchPager').hidden=shown.length<=batchLimit;$('batchPageInfo').textContent='已显示 '+visible.length+' / '+shown.length+' 个批次';
 let restore=null;
-for(const b of shown){
+for(const b of visible){
  const n=doneSet(b).size,total=rows(b).length,p=total?Math.round(n/total*100):0,d=document.createElement('div'),key=String(b.id);
- d.className='batch'+(b.id===active?' active':'');
+ d.className='batch'+(b.id===active?' active':'');d.dataset.batchId=key;
  d.innerHTML='<b>'+esc(b.name)+'</b><div style="font-size:21px;font-weight:800">'+total+' 条</div><div class="link-slot"></div><div class="bar"><i style="width:'+p+'%"></i></div><div class="muted">已处理 '+n+'/'+total+' 条 · 范围：'+rangeText(b)+'</div><span class="tag">'+(n===total?'已全部复制':n?'已复制部分':'未复制')+'</span><div class="batch-actions"><span class="muted">点击查看内容</span><button class="red deleteBatch" type="button">删除此批次</button></div>';
- d.onclick=()=>{select(b);render()};
+ d.onclick=()=>{select(b);for(const card of document.querySelectorAll('#batches .batch'))card.classList.toggle('active',card.dataset.batchId===key);detail()};
  const slot=d.querySelector('.link-slot');slot.onclick=e=>e.stopPropagation();
  if(b.videoUrl){
    const link=document.createElement('div');link.className='video-link';link.style.cssText='text-decoration:underline;cursor:pointer';link.textContent=b.videoUrl;link.title='点击复制视频链接';link.setAttribute('role','button');link.tabIndex=0;
@@ -70,7 +72,7 @@ for(const b of shown){
    if(b.videoUrl){const cancel=document.createElement('button');cancel.type='button';cancel.className='gray';cancel.textContent='取消';cancel.onclick=e=>{e.stopPropagation();linkDrafts.delete(key);render()};editor.append(cancel)}
    slot.append(editor);if(focusId===key)restore=input;
  }
- d.querySelector('.deleteBatch').onclick=e=>{e.stopPropagation();if(allowed()&&confirm('确定删除 '+b.name+' 及其记录？'))run(async()=>{if(user){await checked(client.from('batches').delete().eq('user_id',user.id).eq('id',b.id));linkDrafts.delete(key);await reload()}else{data=data.filter(x=>x.id!==b.id);linkDrafts.delete(key);put(K,data);if(active===b.id)select(data[0]);render()}msg('已删除')})};box.append(d);
+ d.querySelector('.deleteBatch').onclick=e=>{e.stopPropagation();if(allowed()&&confirm('确定删除 '+b.name+' 及其记录？'))run(async()=>{if(user){await checked(client.from('batches').delete().eq('user_id',user.id).eq('id',b.id));linkDrafts.delete(key);await reload(false,[b.id])}else{data=data.filter(x=>x.id!==b.id);linkDrafts.delete(key);put(K,data);if(active===b.id)select(data[0]);render()}msg('已删除')})};box.append(d);
 }
 detail();controls();
 if(restore){try{restore.focus({preventScroll:true});if(sel&&sel[0]!==null)restore.setSelectionRange(sel[0],sel[1])}catch{}}
@@ -81,27 +83,31 @@ function saveVideoLink(b,value){
  if(!allowed())return msg('请等待同步完成后重试');
  const url=extractVideoURL(value);if(!url)return msg('请输入有效的 http 或 https 链接');
  const key=String(b.id),name=renamedBatch(b,url);
- run(async()=>{if(user){const result=await checked(client.from('batches').update({video_url:url,name,updated_at:new Date().toISOString()}).eq('user_id',user.id).eq('id',b.id).select('id'));if(!result?.length)throw Error('批次不存在或无修改权限');linkDrafts.delete(key);await reload();render()}else{b.videoUrl=url;b.name=name;put(K,data);linkDrafts.delete(key);render()}msg('链接已保存，可点击复制')})
+ run(async()=>{if(user){const result=await checked(client.from('batches').update({video_url:url,name,updated_at:new Date().toISOString()}).eq('user_id',user.id).eq('id',b.id).select('id'));if(!result?.length)throw Error('批次不存在或无修改权限');linkDrafts.delete(key);await reload(false,[b.id]);if(b.videoUrl===url&&b.name===name)render()}else{b.videoUrl=url;b.name=name;put(K,data);linkDrafts.delete(key);render()}msg('链接已保存，可点击复制')})
 }
 
 async function clipboard(text){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true}}catch{}const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,text.length);let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}
 function dateLabel(t){return new Date(t).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}
 function batchName(url){try{const u=new URL(url);const last=u.pathname.split('/').filter(Boolean).pop();if((u.hostname==='douyin.com'||u.hostname.endsWith('.douyin.com'))&&/^[A-Za-z0-9_-]+$/.test(last||''))return '抖音-'+last}catch{}return '批次 '+String(Date.now()).slice(-6)}
-function stats(){const a=analyze($('src').value);$('cnt').textContent=a.originalCount;$('uniqueCnt').textContent=a.lines.length;$('dupes').textContent=a.duplicateCount}
+function draftAnalysis(){const value=$('src').value;if(!statsCache||statsCache.value!==value)statsCache={value,result:analyze(value)};return statsCache.result}
+function stats(){clearTimeout(statsTimer);const a=draftAnalysis();$('cnt').textContent=a.originalCount;$('uniqueCnt').textContent=a.lines.length;$('dupes').textContent=a.duplicateCount}
+function scheduleStats(){clearTimeout(statsTimer);statsTimer=setTimeout(stats,100)}
 async function checked(p){const {data,error}=await p;if(error)throw Error(error.message);return data}
-async function list(table,uid){const result=[];for(let offset=0;;offset+=500){const page=await checked(client.from(table).select('*').eq('user_id',uid).order('id').range(offset,offset+499));result.push(...page);if(page.length<500)return result}}
+async function list(table,uid,ids){const result=[];for(let offset=0;;offset+=500){let query=client.from(table).select('*').eq('user_id',uid);if(ids)query=query.in(table==='batches'?'id':'batch_id',ids);const page=await checked(query.order('id').range(offset,offset+499));result.push(...page);if(page.length<500)return result}}
 function badge(s){$('syncState').textContent=s}
-async function reload(background=false){if(!user)return;const uid=user.id,rev=revision;const [bs,ls,es]=await Promise.all(['batches','batch_comments','batch_events'].map(t=>list(t,uid)));if(user?.id!==uid||rev!==revision){if(background&&user?.id===uid)refreshWanted=true;return;}const by=new Map(bs.map(b=>[b.id,{id:b.id,name:b.name,videoUrl:b.video_url||'',originalCount:b.original_count,duplicateCount:b.duplicate_count,createdAt:b.created_at,lines:[],doneIndices:[],history:[],positions:[]}]));
+async function reload(background=false,ids=null){if(!user)return;const uid=user.id,rev=revision;const [bs,ls,es]=await Promise.all(['batches','batch_comments','batch_events'].map(t=>list(t,uid,ids)));if(user?.id!==uid||rev!==revision){if(background&&user?.id===uid){needsFull=true;refreshWanted=true}return;}const by=new Map(bs.map(b=>[b.id,{id:b.id,name:b.name,videoUrl:b.video_url||'',originalCount:b.original_count,duplicateCount:b.duplicate_count,createdAt:b.created_at,lines:[],doneIndices:[],history:[],positions:[]}]));
 for(const l of ls){const b=by.get(l.batch_id);if(b)b.positions.push(l)}
 for(const b of by.values()){b.positions.sort((a,z)=>a.position-z.position);b.lines=b.positions.map(l=>l.content);b.doneIndices=b.positions.flatMap((l,i)=>l.status==='processed'?[i+1]:[]);b.cloudPositions=b.positions.map(l=>l.position);delete b.positions}
 for(const e of es.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))){const b=by.get(e.batch_id);if(b&&e.action==='copy')b.history.push({a:e.start_position,b:e.end_position,n:e.item_count,t:dateLabel(e.created_at)})}
-const fresh=[...by.values()].filter(b=>b.lines.length).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+const base=background&&pendingSnapshot?.rev===rev?pendingSnapshot.fresh:data,oldBy=new Map(base.map(b=>[b.id,b]));const loaded=[...by.values()].filter(b=>b.lines.length).map(b=>{const old=oldBy.get(b.id);return old&&JSON.stringify(old)===JSON.stringify(b)?old:b});const fresh=(ids?[...base.filter(b=>!ids.includes(b.id)),...loaded]:loaded).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))||String(a.id).localeCompare(String(b.id)));lastSyncAt=Date.now();
 if(background){pendingSnapshot={uid,rev,fresh};applyPending()}else{pendingSnapshot=null;applyFresh(fresh)}}
+function sameData(a,b){return a.length===b.length&&a.every((item,i)=>item===b[i])}
+function scheduleCache(){if(!user)return;clearTimeout(cacheTimer);const uid=user.id;cacheTimer=setTimeout(()=>{if(user?.id===uid)try{put(cacheKey(),data)}catch{}},600)}
 function applyFresh(fresh){
- const changed=JSON.stringify(data)!==JSON.stringify(fresh)||!ready;
+ const changed=!sameData(data,fresh)||!ready;
  const old=current(),followStart=old&&Number($('from').value)===next(old),followEnd=old&&Number($('to').value)===rows(old).length;
  data=fresh;
- try{put(cacheKey(),data)}catch{}
+ if(changed)scheduleCache();
  const b=current();
  if(!b)select(data[0]);else if(old&&followStart)$('from').value=next(b);
  if(b&&followEnd)$('to').value=rows(b).length;
@@ -113,7 +119,7 @@ function applyPending(force=false){
  clearTimeout(applyTimer);applyTimer=null;
  const p=pendingSnapshot;if(!p)return;
  if(user?.id!==p.uid||revision!==p.rev){pendingSnapshot=null;return}
- if(!busy&&ready&&JSON.stringify(data)===JSON.stringify(p.fresh)){pendingSnapshot=null;badge('云端已同步');note('最近同步：'+new Date().toLocaleTimeString('zh-CN'));return}
+ if(!busy&&ready&&sameData(data,p.fresh)){pendingSnapshot=null;badge('云端已同步');note('最近同步：'+new Date().toLocaleTimeString('zh-CN'));return}
  if(busy||(!force&&ready&&(pointerHeld||Date.now()-lastGesture<800||editing()))){
   applyTimer=setTimeout(applyPending,1000);return;
  }
@@ -126,24 +132,33 @@ for(const event of ['keydown','input','focusout'])document.addEventListener(even
 window.addEventListener('blur',()=>{pointerHeld=false});
 async function run(fn){
  if(busy)return;busy=true;revision++;
- if(pendingSnapshot){pendingSnapshot=null;refreshWanted=true}
+ if(pendingSnapshot){pendingSnapshot=null;needsFull=true;refreshWanted=true}
  controls();
  try{await fn()}catch(e){if(user){badge('同步异常');note('操作未完成：'+e.message+'。请点击立即同步后重试。')}msg('操作未完成：'+e.message)}
- finally{busy=false;controls();if(refreshWanted){refreshWanted=false;schedule()}}
+ finally{busy=false;controls();if(refreshWanted){refreshWanted=false;schedule(false)}}
 }
-function schedule(){
- clearTimeout(timer);timer=setTimeout(()=>{if(!user)return;if(busy||reading){refreshWanted=true;return}sync()},1200);
+function schedule(full=true){
+ if(full)needsFull=true;
+ clearTimeout(timer);timer=setTimeout(()=>{if(!user)return;if(busy||reading){refreshWanted=true;return}sync(false)},1500);
 }
-async function sync(){
+function changedBatch(payload){
+ const row=payload?.new||{},old=payload?.old||{},id=payload?.table==='batches'?(row.id||old.id):(row.batch_id||old.batch_id);
+ if(id)dirty.add(id);else needsFull=true;
+ schedule(false);
+}
+async function sync(manual=true){
  if(!user)return;
+ if(manual)needsFull=true;
  if(busy||reading){refreshWanted=true;return}
  if(queue().length){
   await run(async()=>{try{await flushQueue();await reload()}catch(e){ready=false;throw e}});return
  }
- reading=true;const uid=user.id,rev=revision;
- try{await reload(true)}
- catch(e){if(user?.id===uid&&rev===revision){badge('同步待重试');note('后台同步暂未成功：'+e.message+'。将自动重试，也可点击立即同步。')}}
- finally{reading=false;if(refreshWanted){refreshWanted=false;schedule()}}
+ if(!needsFull&&!dirty.size)return;
+ const scope=needsFull||dirty.size>20?null:[...dirty];
+ needsFull=false;dirty.clear();reading=true;const uid=user.id,rev=revision;
+ try{await reload(true,scope)}
+ catch(e){if(user?.id===uid&&rev===revision){needsFull=true;badge('同步待重试');note('后台同步暂未成功：'+e.message+'。将自动重试，也可点击立即同步。')}}
+ finally{reading=false;if(refreshWanted||dirty.size){refreshWanted=false;schedule(false)}}
 }
 function queue(){return read(queueKey(),[])}
 async function flushQueue(){let pending=queue();for(const job of pending){const found=await checked(client.from('batches').select('id').eq('id',job.batch).eq('user_id',user.id));if(found.length){for(let i=0;i<job.positions.length;i+=200)await checked(client.from('batch_comments').update({status:'processed',processed_at:job.at}).eq('batch_id',job.batch).eq('user_id',user.id).in('position',job.positions.slice(i,i+200)));if(job.events.length)await checked(client.from('batch_events').upsert(job.events,{onConflict:'id',ignoreDuplicates:true}))}put(queueKey(),queue().filter(x=>x.id!==job.id))}}
@@ -152,18 +167,19 @@ async function upload(b,id){const uid=user.id,done=doneSet(b);await checked(clie
 const lines=rows(b).map((content,i)=>({batch_id:id,user_id:uid,position:i+1,content,status:done.has(i+1)?'processed':'pending',processed_at:done.has(i+1)?new Date().toISOString():null}));
 await checked(client.from('batch_comments').upsert(lines,{onConflict:'batch_id,position',ignoreDuplicates:true}));if(done.size){const at=new Date().toISOString(),events=[];for(const r of segments(done))events.push({id:await stableId(uid+id+'import'+r.a+'-'+r.b),user_id:uid,batch_id:id,action:'copy',start_position:r.a,end_position:r.b,item_count:r.b-r.a+1,created_at:at});await checked(client.from('batch_events').upsert(events,{onConflict:'id',ignoreDuplicates:true}))}}
 let draftId=null;
-$('src').oninput=()=>{draftId=null;stats()};$('videoUrl').oninput=()=>{draftId=null};$('clear').onclick=()=>{$('src').value='';$('src').oninput()};$('from').oninput=$('to').oninput=detail;$('search').oninput=render;
-$('save').onclick=()=>{if(!allowed())return;const a=analyze($('src').value);if(!a.lines.length)return msg('请先粘贴有效文本');const url=$('videoUrl').value.trim(),b={id:crypto.randomUUID(),name:batchName(url),videoUrl:url,...a,doneIndices:[],ranges:[],history:[]};run(async()=>{if(user){draftId=draftId||b.id;await upload(b,draftId);active=draftId;await reload();select(current()||data[0])}else{data.unshift(b);put(K,data);select(b)}$('src').value='';$('videoUrl').value='';draftId=null;stats();render();msg('已保存 '+a.lines.length+' 条文本')})};
-async function copy(mode){if(!allowed())return;applyPending(true);const b=current();if(!b)return msg('先选择批次');const n=rows(b).length,set=doneSet(b);let a=1,z=n,limit=n;if(mode==='range'){a=Number($('from').value);z=Number($('to').value);if(!Number.isInteger(a)||!Number.isInteger(z)||a<1||z<a||z>n)return msg('请输入有效范围')}else if(mode==='qty'){limit=Number($('qty').value);if(!Number.isInteger(limit)||limit<1)return msg('请输入有效数量')}const ids=[];for(let i=a;i<=z&&ids.length<limit;i++)if(!set.has(i))ids.push(i);if(!ids.length)return msg('该范围没有未复制内容');await run(async()=>{const at=new Date().toISOString(),group=segments(ids);if(!await clipboard(ids.map(i=>b.lines[i-1]).join('\n')))return msg('复制失败，请检查剪贴板权限');b.doneIndices=sorted(new Set([...set,...ids]));b.ranges=segments(b.doneIndices);b.history=b.history||[];for(const r of group)b.history.push({...r,n:r.b-r.a+1,t:dateLabel(at)});$('from').value=next(b);$('to').value=n;if(user){const positions=ids.map(i=>b.cloudPositions[i-1]);const events=segments(positions).map(r=>({id:crypto.randomUUID(),batch_id:b.id,user_id:user.id,action:'copy',start_position:r.a,end_position:r.b,item_count:r.b-r.a+1,created_at:at}));const job={id:crypto.randomUUID(),batch:b.id,positions,events,at};put(queueKey(),[...queue(),job]);put(cacheKey(),data);render();try{await flushQueue();await reload()}catch(e){ready=false;badge('待同步');note('文本已复制；云端记录待同步，请点击立即同步。');msg('复制成功，但同步待重试');return}}else put(K,data);render();msg('已复制 '+ids.length+' 条；剩余 '+(n-b.doneIndices.length)+' 条')})}
+$('src').oninput=()=>{draftId=null;scheduleStats()};$('videoUrl').oninput=()=>{draftId=null};$('clear').onclick=()=>{$('src').value='';draftId=null;stats()};$('from').oninput=$('to').oninput=detail;$('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{batchLimit=25;render()},120)};$('showMore').onclick=()=>{batchLimit+=25;render()};
+$('directCopy').onclick=async()=>{const a=draftAnalysis();stats();if(!a.lines.length)return msg('请先粘贴有效文本');const button=$('directCopy');if(button.disabled)return;button.disabled=true;try{if(await clipboard(a.lines.join('\n')))msg('已直接复制 '+a.lines.length+' 条（未保存）');else msg('复制失败，请检查剪贴板权限')}finally{button.disabled=false}};
+$('save').onclick=()=>{if(!allowed())return;const source=$('src').value,linkValue=$('videoUrl').value,a=draftAnalysis();if(!a.lines.length)return msg('请先粘贴有效文本');const url=linkValue.trim(),b={id:crypto.randomUUID(),name:batchName(url),videoUrl:url,...a,doneIndices:[],ranges:[],history:[]};run(async()=>{if(user){const id=draftId||b.id;draftId=id;await upload(b,id);active=id;await reload(false,[id]);select(current()||data[0])}else{data.unshift(b);put(K,data);select(b)}if($('src').value===source&&$('videoUrl').value===linkValue){$('src').value='';$('videoUrl').value='';draftId=null}stats();render();msg('已保存 '+a.lines.length+' 条文本')})};
+async function copy(mode){if(!allowed())return;applyPending(true);const b=current();if(!b)return msg('先选择批次');const n=rows(b).length,set=doneSet(b);let a=1,z=n,limit=n;if(mode==='range'){a=Number($('from').value);z=Number($('to').value);if(!Number.isInteger(a)||!Number.isInteger(z)||a<1||z<a||z>n)return msg('请输入有效范围')}else if(mode==='qty'){limit=Number($('qty').value);if(!Number.isInteger(limit)||limit<1)return msg('请输入有效数量')}const ids=[];for(let i=a;i<=z&&ids.length<limit;i++)if(!set.has(i))ids.push(i);if(!ids.length)return msg('该范围没有未复制内容');await run(async()=>{const at=new Date().toISOString(),group=segments(ids);if(!await clipboard(ids.map(i=>b.lines[i-1]).join('\n')))return msg('复制失败，请检查剪贴板权限');b.doneIndices=sorted(new Set([...set,...ids]));b.ranges=segments(b.doneIndices);b.history=b.history||[];for(const r of group)b.history.push({...r,n:r.b-r.a+1,t:dateLabel(at)});$('from').value=next(b);$('to').value=n;if(user){const positions=ids.map(i=>b.cloudPositions[i-1]);const events=segments(positions).map(r=>({id:crypto.randomUUID(),batch_id:b.id,user_id:user.id,action:'copy',start_position:r.a,end_position:r.b,item_count:r.b-r.a+1,created_at:at}));const job={id:crypto.randomUUID(),batch:b.id,positions,events,at};put(queueKey(),[...queue(),job]);scheduleCache();render();try{await flushQueue();await reload(false,[b.id])}catch(e){ready=false;badge('待同步');note('文本已复制；云端记录待同步，请点击立即同步。');msg('复制成功，但同步待重试');return}}else put(K,data);render();msg('已复制 '+ids.length+' 条；剩余 '+(n-b.doneIndices.length)+' 条')})}
 $('copy').onclick=()=>copy('range');$('all').onclick=()=>copy('all');$('copyNext').onclick=()=>copy('qty');
 $('clearAll').onclick=()=>{if(!allowed()||!confirm('确定清除'+(user?'当前账户云端':'本机')+'全部批次？'))return;run(async()=>{if(user){await checked(client.from('batches').delete().eq('user_id',user.id));await reload()}else{data=[];put(K,data);select(null);render()}msg('已清除全部批次')})};
 $('migrate').onclick=()=>{if(!allowed()||!user)return;const old=local(),mark=K+'_imported_'+user.id,imported=read(mark,[]),todo=old.filter(b=>!imported.includes(String(b.id))&&rows(b).length);if(!todo.length)return msg('没有尚未导入的本机批次');if(!confirm('将 '+todo.length+' 个本机批次导入当前账户？原有本机记录将保留。'))return;run(async()=>{for(const b of todo){const id=await stableId(user.id+':local:'+b.id);await upload(b,id);imported.push(String(b.id));put(mark,imported)}await reload();msg('本机批次已导入云端')})};
-async function setUser(u){if(user?.id===u?.id)return;clearTimeout(timer);clearTimeout(applyTimer);pendingSnapshot=null;revision++;if(channel){client.removeChannel(channel);channel=null}user=u;draftId=null;linkDrafts.clear();$('loginFields').hidden=!!u;$('accountFields').hidden=!u;$('password').value='';stats();if(!u){ready=true;data=local();select(data[0]);badge('本机模式');note('未登录：批次只保存在本浏览器。');render();return}ready=false;data=read(cacheKey(),[]);select(data[0]);$('accountName').textContent=u.email||'已登录';badge('连接中');note('正在读取账户数据…');render();channel=client.channel('batch-sync-'+u.id).on('postgres_changes',{event:'*',schema:'public',table:'batches'},schedule).on('postgres_changes',{event:'*',schema:'public',table:'batch_comments'},schedule).subscribe(status=>{if(status==='SUBSCRIBED')schedule()});schedule()}
+async function setUser(u){if(user?.id===u?.id)return;clearTimeout(timer);clearTimeout(applyTimer);clearTimeout(cacheTimer);pendingSnapshot=null;dirty.clear();needsFull=true;lastSyncAt=0;batchLimit=25;revision++;if(channel){client.removeChannel(channel);channel=null}user=u;draftId=null;linkDrafts.clear();$('loginFields').hidden=!!u;$('accountFields').hidden=!u;$('password').value='';stats();if(!u){ready=true;data=local();select(data[0]);badge('本机模式');note('未登录：批次只保存在本浏览器。');render();return}ready=false;data=read(cacheKey(),[]);select(data[0]);$('accountName').textContent=u.email||'已登录';badge('连接中');note('正在读取账户数据…');render();channel=client.channel('batch-sync-'+u.id).on('postgres_changes',{event:'*',schema:'public',table:'batches'},changedBatch).on('postgres_changes',{event:'*',schema:'public',table:'batch_comments'},changedBatch).subscribe(status=>{if(status==='SUBSCRIBED')schedule()});schedule()}
 $('login').onclick=()=>run(async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return msg('请输入邮箱与密码');const result=await checked(client.auth.signInWithPassword({email,password}));await setUser(result.user)});
 $('logout').onclick=()=>run(async()=>{if(queue().length){await flushQueue()}const key=cacheKey();await checked(client.auth.signOut());localStorage.removeItem(key);await setUser(null)});
-$('refresh').onclick=sync;
+$('refresh').onclick=()=>sync(true);
 data=local();select(data[0]);render();stats();
-try{if(window.supabase){client=window.supabase.createClient('https://yczvvgpfffuwygfofeoh.supabase.co','sb_publishable_HVtHhrmo4yXIGZHU3ErzBA_p_K0WH65');let authSequence=0;client.auth.onAuthStateChange((event,session)=>{const seq=++authSequence;const apply=()=>{if(seq!==authSequence)return;if(busy){setTimeout(apply,100);return}setUser(session?.user||null)};setTimeout(apply,0)});controls();note('登录后可同步批次；未登录时保留本机模式。');setInterval(()=>{if(user&&document.visibilityState==='visible')schedule()},90000);window.addEventListener('focus',schedule);window.addEventListener('online',schedule);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()})}else{note('云组件加载失败，本机功能仍然可用。刷新后重试。');controls()}}catch(e){note('云组件初始化失败，本机功能仍然可用。');controls()}
+try{if(window.supabase){client=window.supabase.createClient('https://yczvvgpfffuwygfofeoh.supabase.co','sb_publishable_HVtHhrmo4yXIGZHU3ErzBA_p_K0WH65');let authSequence=0;client.auth.onAuthStateChange((event,session)=>{const seq=++authSequence;const apply=()=>{if(seq!==authSequence)return;if(busy){setTimeout(apply,100);return}setUser(session?.user||null)};setTimeout(apply,0)});controls();note('登录后可同步批次；未登录时保留本机模式。');setInterval(()=>{if(user&&document.visibilityState==='visible')schedule()},180000);const refreshOnReturn=()=>{if(Date.now()-lastSyncAt>30000)schedule()};window.addEventListener('focus',refreshOnReturn);window.addEventListener('online',()=>schedule());document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOnReturn()})}else{note('云组件加载失败，本机功能仍然可用。刷新后重试。');controls()}}catch(e){note('云组件初始化失败，本机功能仍然可用。');controls()}
 })();
 
 });
