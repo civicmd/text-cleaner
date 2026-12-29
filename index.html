@@ -16,6 +16,7 @@ window.addEventListener("DOMContentLoaded",()=>{
 const K='textBatchCleaner_v2', $=id=>document.getElementById(id);
 let data=[],active=null,user=null,client=null,channel=null,busy=false,ready=true,timer=null,refreshWanted=false;
 const linkDrafts=new Map();
+let reading=false,revision=0,pendingSnapshot=null,applyTimer=null,lastGesture=0,pointerHeld=false;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
 const put=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 const local=()=>{const a=read(K,[]);return Array.isArray(a)?a:[]};
@@ -88,16 +89,62 @@ function dateLabel(t){return new Date(t).toLocaleString('zh-CN',{month:'2-digit'
 function batchName(url){try{const u=new URL(url);const last=u.pathname.split('/').filter(Boolean).pop();if((u.hostname==='douyin.com'||u.hostname.endsWith('.douyin.com'))&&/^[A-Za-z0-9_-]+$/.test(last||''))return '抖音-'+last}catch{}return '批次 '+String(Date.now()).slice(-6)}
 function stats(){const a=analyze($('src').value);$('cnt').textContent=a.originalCount;$('uniqueCnt').textContent=a.lines.length;$('dupes').textContent=a.duplicateCount}
 async function checked(p){const {data,error}=await p;if(error)throw Error(error.message);return data}
-async function list(table){const result=[];for(let offset=0;;offset+=500){const page=await checked(client.from(table).select('*').eq('user_id',user.id).order('id').range(offset,offset+499));result.push(...page);if(page.length<500)return result}}
+async function list(table,uid){const result=[];for(let offset=0;;offset+=500){const page=await checked(client.from(table).select('*').eq('user_id',uid).order('id').range(offset,offset+499));result.push(...page);if(page.length<500)return result}}
 function badge(s){$('syncState').textContent=s}
-async function reload(){if(!user)return;const uid=user.id;const [bs,ls,es]=await Promise.all(['batches','batch_comments','batch_events'].map(list));if(user?.id!==uid)return;const by=new Map(bs.map(b=>[b.id,{id:b.id,name:b.name,videoUrl:b.video_url||'',originalCount:b.original_count,duplicateCount:b.duplicate_count,createdAt:b.created_at,lines:[],doneIndices:[],history:[],positions:[]}]));
+async function reload(background=false){if(!user)return;const uid=user.id,rev=revision;const [bs,ls,es]=await Promise.all(['batches','batch_comments','batch_events'].map(t=>list(t,uid)));if(user?.id!==uid||rev!==revision){if(background&&user?.id===uid)refreshWanted=true;return;}const by=new Map(bs.map(b=>[b.id,{id:b.id,name:b.name,videoUrl:b.video_url||'',originalCount:b.original_count,duplicateCount:b.duplicate_count,createdAt:b.created_at,lines:[],doneIndices:[],history:[],positions:[]}]));
 for(const l of ls){const b=by.get(l.batch_id);if(b)b.positions.push(l)}
 for(const b of by.values()){b.positions.sort((a,z)=>a.position-z.position);b.lines=b.positions.map(l=>l.content);b.doneIndices=b.positions.flatMap((l,i)=>l.status==='processed'?[i+1]:[]);b.cloudPositions=b.positions.map(l=>l.position);delete b.positions}
 for(const e of es.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))){const b=by.get(e.batch_id);if(b&&e.action==='copy')b.history.push({a:e.start_position,b:e.end_position,n:e.item_count,t:dateLabel(e.created_at)})}
-const fresh=[...by.values()].filter(b=>b.lines.length).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));const changed=JSON.stringify(data)!==JSON.stringify(fresh)||!ready;data=fresh;put(cacheKey(),data);const b=current();if(!b)select(data[0]);else if(Number($('from').value)<next(b))$('from').value=next(b);ready=true;badge('云端已同步');note('最近同步：'+new Date().toLocaleTimeString('zh-CN'));if(changed)render();else controls()}
-async function run(fn){if(busy)return;busy=true;controls();try{await fn()}catch(e){if(user){badge('同步异常');note('操作未完成：'+e.message+'。请点击立即同步后重试。')}msg('操作未完成：'+e.message)}finally{busy=false;controls();if(refreshWanted){refreshWanted=false;schedule()}}}
-function schedule(){clearTimeout(timer);timer=setTimeout(()=>{if(!user)return;if(busy){refreshWanted=true;return}sync()},700)}
-async function sync(){if(!user)return;await run(async()=>{try{await flushQueue();await reload()}catch(e){ready=false;throw e}})}
+const fresh=[...by.values()].filter(b=>b.lines.length).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+if(background){pendingSnapshot={uid,rev,fresh};applyPending()}else{pendingSnapshot=null;applyFresh(fresh)}}
+function applyFresh(fresh){
+ const changed=JSON.stringify(data)!==JSON.stringify(fresh)||!ready;
+ const old=current(),followStart=old&&Number($('from').value)===next(old),followEnd=old&&Number($('to').value)===rows(old).length;
+ data=fresh;
+ try{put(cacheKey(),data)}catch{}
+ const b=current();
+ if(!b)select(data[0]);else if(old&&followStart)$('from').value=next(b);
+ if(b&&followEnd)$('to').value=rows(b).length;
+ ready=true;badge('云端已同步');note('最近同步：'+new Date().toLocaleTimeString('zh-CN'));
+ if(changed)render();
+}
+function editing(){const el=document.activeElement;return !!(el&&(el.dataset?.linkEditor||['from','to','qty','search'].includes(el.id)))}
+function applyPending(force=false){
+ clearTimeout(applyTimer);applyTimer=null;
+ const p=pendingSnapshot;if(!p)return;
+ if(user?.id!==p.uid||revision!==p.rev){pendingSnapshot=null;return}
+ if(!busy&&ready&&JSON.stringify(data)===JSON.stringify(p.fresh)){pendingSnapshot=null;badge('云端已同步');note('最近同步：'+new Date().toLocaleTimeString('zh-CN'));return}
+ if(busy||(!force&&ready&&(pointerHeld||Date.now()-lastGesture<800||editing()))){
+  applyTimer=setTimeout(applyPending,1000);return;
+ }
+ pendingSnapshot=null;applyFresh(p.fresh);
+}
+function interact(){lastGesture=Date.now()}
+document.addEventListener('pointerdown',()=>{pointerHeld=true;interact()},true);
+for(const event of ['pointerup','pointercancel'])document.addEventListener(event,()=>{pointerHeld=false;interact()},true);
+for(const event of ['keydown','input','focusout'])document.addEventListener(event,interact,true);
+window.addEventListener('blur',()=>{pointerHeld=false});
+async function run(fn){
+ if(busy)return;busy=true;revision++;
+ if(pendingSnapshot){pendingSnapshot=null;refreshWanted=true}
+ controls();
+ try{await fn()}catch(e){if(user){badge('同步异常');note('操作未完成：'+e.message+'。请点击立即同步后重试。')}msg('操作未完成：'+e.message)}
+ finally{busy=false;controls();if(refreshWanted){refreshWanted=false;schedule()}}
+}
+function schedule(){
+ clearTimeout(timer);timer=setTimeout(()=>{if(!user)return;if(busy||reading){refreshWanted=true;return}sync()},1200);
+}
+async function sync(){
+ if(!user)return;
+ if(busy||reading){refreshWanted=true;return}
+ if(queue().length){
+  await run(async()=>{try{await flushQueue();await reload()}catch(e){ready=false;throw e}});return
+ }
+ reading=true;const uid=user.id,rev=revision;
+ try{await reload(true)}
+ catch(e){if(user?.id===uid&&rev===revision){badge('同步待重试');note('后台同步暂未成功：'+e.message+'。将自动重试，也可点击立即同步。')}}
+ finally{reading=false;if(refreshWanted){refreshWanted=false;schedule()}}
+}
 function queue(){return read(queueKey(),[])}
 async function flushQueue(){let pending=queue();for(const job of pending){const found=await checked(client.from('batches').select('id').eq('id',job.batch).eq('user_id',user.id));if(found.length){for(let i=0;i<job.positions.length;i+=200)await checked(client.from('batch_comments').update({status:'processed',processed_at:job.at}).eq('batch_id',job.batch).eq('user_id',user.id).in('position',job.positions.slice(i,i+200)));if(job.events.length)await checked(client.from('batch_events').upsert(job.events,{onConflict:'id',ignoreDuplicates:true}))}put(queueKey(),queue().filter(x=>x.id!==job.id))}}
 async function stableId(s){const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32)}
@@ -107,16 +154,16 @@ await checked(client.from('batch_comments').upsert(lines,{onConflict:'batch_id,p
 let draftId=null;
 $('src').oninput=()=>{draftId=null;stats()};$('videoUrl').oninput=()=>{draftId=null};$('clear').onclick=()=>{$('src').value='';$('src').oninput()};$('from').oninput=$('to').oninput=detail;$('search').oninput=render;
 $('save').onclick=()=>{if(!allowed())return;const a=analyze($('src').value);if(!a.lines.length)return msg('请先粘贴有效文本');const url=$('videoUrl').value.trim(),b={id:crypto.randomUUID(),name:batchName(url),videoUrl:url,...a,doneIndices:[],ranges:[],history:[]};run(async()=>{if(user){draftId=draftId||b.id;await upload(b,draftId);active=draftId;await reload();select(current()||data[0])}else{data.unshift(b);put(K,data);select(b)}$('src').value='';$('videoUrl').value='';draftId=null;stats();render();msg('已保存 '+a.lines.length+' 条文本')})};
-async function copy(mode){if(!allowed())return;const b=current();if(!b)return msg('先选择批次');const n=rows(b).length,set=doneSet(b);let a=1,z=n,limit=n;if(mode==='range'){a=Number($('from').value);z=Number($('to').value);if(!Number.isInteger(a)||!Number.isInteger(z)||a<1||z<a||z>n)return msg('请输入有效范围')}else if(mode==='qty'){limit=Number($('qty').value);if(!Number.isInteger(limit)||limit<1)return msg('请输入有效数量')}const ids=[];for(let i=a;i<=z&&ids.length<limit;i++)if(!set.has(i))ids.push(i);if(!ids.length)return msg('该范围没有未复制内容');await run(async()=>{const at=new Date().toISOString(),group=segments(ids);if(!await clipboard(ids.map(i=>b.lines[i-1]).join('\n')))return msg('复制失败，请检查剪贴板权限');b.doneIndices=sorted(new Set([...set,...ids]));b.ranges=segments(b.doneIndices);b.history=b.history||[];for(const r of group)b.history.push({...r,n:r.b-r.a+1,t:dateLabel(at)});$('from').value=next(b);$('to').value=n;if(user){const positions=ids.map(i=>b.cloudPositions[i-1]);const events=segments(positions).map(r=>({id:crypto.randomUUID(),batch_id:b.id,user_id:user.id,action:'copy',start_position:r.a,end_position:r.b,item_count:r.b-r.a+1,created_at:at}));const job={id:crypto.randomUUID(),batch:b.id,positions,events,at};put(queueKey(),[...queue(),job]);put(cacheKey(),data);render();try{await flushQueue();await reload()}catch(e){ready=false;badge('待同步');note('文本已复制；云端记录待同步，请点击立即同步。');msg('复制成功，但同步待重试');return}}else put(K,data);render();msg('已复制 '+ids.length+' 条；剩余 '+(n-b.doneIndices.length)+' 条')})}
+async function copy(mode){if(!allowed())return;applyPending(true);const b=current();if(!b)return msg('先选择批次');const n=rows(b).length,set=doneSet(b);let a=1,z=n,limit=n;if(mode==='range'){a=Number($('from').value);z=Number($('to').value);if(!Number.isInteger(a)||!Number.isInteger(z)||a<1||z<a||z>n)return msg('请输入有效范围')}else if(mode==='qty'){limit=Number($('qty').value);if(!Number.isInteger(limit)||limit<1)return msg('请输入有效数量')}const ids=[];for(let i=a;i<=z&&ids.length<limit;i++)if(!set.has(i))ids.push(i);if(!ids.length)return msg('该范围没有未复制内容');await run(async()=>{const at=new Date().toISOString(),group=segments(ids);if(!await clipboard(ids.map(i=>b.lines[i-1]).join('\n')))return msg('复制失败，请检查剪贴板权限');b.doneIndices=sorted(new Set([...set,...ids]));b.ranges=segments(b.doneIndices);b.history=b.history||[];for(const r of group)b.history.push({...r,n:r.b-r.a+1,t:dateLabel(at)});$('from').value=next(b);$('to').value=n;if(user){const positions=ids.map(i=>b.cloudPositions[i-1]);const events=segments(positions).map(r=>({id:crypto.randomUUID(),batch_id:b.id,user_id:user.id,action:'copy',start_position:r.a,end_position:r.b,item_count:r.b-r.a+1,created_at:at}));const job={id:crypto.randomUUID(),batch:b.id,positions,events,at};put(queueKey(),[...queue(),job]);put(cacheKey(),data);render();try{await flushQueue();await reload()}catch(e){ready=false;badge('待同步');note('文本已复制；云端记录待同步，请点击立即同步。');msg('复制成功，但同步待重试');return}}else put(K,data);render();msg('已复制 '+ids.length+' 条；剩余 '+(n-b.doneIndices.length)+' 条')})}
 $('copy').onclick=()=>copy('range');$('all').onclick=()=>copy('all');$('copyNext').onclick=()=>copy('qty');
 $('clearAll').onclick=()=>{if(!allowed()||!confirm('确定清除'+(user?'当前账户云端':'本机')+'全部批次？'))return;run(async()=>{if(user){await checked(client.from('batches').delete().eq('user_id',user.id));await reload()}else{data=[];put(K,data);select(null);render()}msg('已清除全部批次')})};
 $('migrate').onclick=()=>{if(!allowed()||!user)return;const old=local(),mark=K+'_imported_'+user.id,imported=read(mark,[]),todo=old.filter(b=>!imported.includes(String(b.id))&&rows(b).length);if(!todo.length)return msg('没有尚未导入的本机批次');if(!confirm('将 '+todo.length+' 个本机批次导入当前账户？原有本机记录将保留。'))return;run(async()=>{for(const b of todo){const id=await stableId(user.id+':local:'+b.id);await upload(b,id);imported.push(String(b.id));put(mark,imported)}await reload();msg('本机批次已导入云端')})};
-async function setUser(u){if(user?.id===u?.id)return;clearTimeout(timer);if(channel){client.removeChannel(channel);channel=null}user=u;draftId=null;linkDrafts.clear();$('loginFields').hidden=!!u;$('accountFields').hidden=!u;$('password').value='';stats();if(!u){ready=true;data=local();select(data[0]);badge('本机模式');note('未登录：批次只保存在本浏览器。');render();return}ready=false;data=read(cacheKey(),[]);select(data[0]);$('accountName').textContent=u.email||'已登录';badge('连接中');note('正在读取账户数据…');render();channel=client.channel('batch-sync-'+u.id).on('postgres_changes',{event:'*',schema:'public',table:'batches'},schedule).on('postgres_changes',{event:'*',schema:'public',table:'batch_comments'},schedule).subscribe(status=>{if(status==='SUBSCRIBED')schedule()});schedule()}
+async function setUser(u){if(user?.id===u?.id)return;clearTimeout(timer);clearTimeout(applyTimer);pendingSnapshot=null;revision++;if(channel){client.removeChannel(channel);channel=null}user=u;draftId=null;linkDrafts.clear();$('loginFields').hidden=!!u;$('accountFields').hidden=!u;$('password').value='';stats();if(!u){ready=true;data=local();select(data[0]);badge('本机模式');note('未登录：批次只保存在本浏览器。');render();return}ready=false;data=read(cacheKey(),[]);select(data[0]);$('accountName').textContent=u.email||'已登录';badge('连接中');note('正在读取账户数据…');render();channel=client.channel('batch-sync-'+u.id).on('postgres_changes',{event:'*',schema:'public',table:'batches'},schedule).on('postgres_changes',{event:'*',schema:'public',table:'batch_comments'},schedule).subscribe(status=>{if(status==='SUBSCRIBED')schedule()});schedule()}
 $('login').onclick=()=>run(async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return msg('请输入邮箱与密码');const result=await checked(client.auth.signInWithPassword({email,password}));await setUser(result.user)});
 $('logout').onclick=()=>run(async()=>{if(queue().length){await flushQueue()}const key=cacheKey();await checked(client.auth.signOut());localStorage.removeItem(key);await setUser(null)});
 $('refresh').onclick=sync;
 data=local();select(data[0]);render();stats();
-try{if(window.supabase){client=window.supabase.createClient('https://yczvvgpfffuwygfofeoh.supabase.co','sb_publishable_HVtHhrmo4yXIGZHU3ErzBA_p_K0WH65');let authSequence=0;client.auth.onAuthStateChange((event,session)=>{const seq=++authSequence;const apply=()=>{if(seq!==authSequence)return;if(busy){setTimeout(apply,100);return}setUser(session?.user||null)};setTimeout(apply,0)});controls();note('登录后可同步批次；未登录时保留本机模式。');setInterval(()=>{if(user&&document.visibilityState==='visible')schedule()},15000);window.addEventListener('focus',schedule);window.addEventListener('online',schedule)}else{note('云组件加载失败，本机功能仍然可用。刷新后重试。');controls()}}catch(e){note('云组件初始化失败，本机功能仍然可用。');controls()}
+try{if(window.supabase){client=window.supabase.createClient('https://yczvvgpfffuwygfofeoh.supabase.co','sb_publishable_HVtHhrmo4yXIGZHU3ErzBA_p_K0WH65');let authSequence=0;client.auth.onAuthStateChange((event,session)=>{const seq=++authSequence;const apply=()=>{if(seq!==authSequence)return;if(busy){setTimeout(apply,100);return}setUser(session?.user||null)};setTimeout(apply,0)});controls();note('登录后可同步批次；未登录时保留本机模式。');setInterval(()=>{if(user&&document.visibilityState==='visible')schedule()},90000);window.addEventListener('focus',schedule);window.addEventListener('online',schedule);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()})}else{note('云组件加载失败，本机功能仍然可用。刷新后重试。');controls()}}catch(e){note('云组件初始化失败，本机功能仍然可用。');controls()}
 })();
 
 });
