@@ -6,7 +6,7 @@ button:disabled{opacity:.45;cursor:not-allowed}#account .fields{max-width:600px}
 <div class="wrap"><header class="head"><div><h1>文本批次清洗助手</h1><div class="muted">逐行识别 · 范围复制 · 批次留存</div></div><span class="pill" id="syncState">本机模式</span></header>
 <section class="card" id="account"><h2>跨设备同步</h2><div id="loginFields"><div class="fields"><label>邮箱<input id="email" type="email" autocomplete="username"></label><label>密码<input id="password" type="password" autocomplete="current-password"></label></div><div class="row"><button id="login">登录云同步</button><span class="muted">未登录时仍可使用原有的本机批次。</span></div></div><div id="accountFields" hidden><div class="muted" id="accountName"></div><div class="row"><button id="refresh" class="alt">立即同步</button><button id="migrate" class="alt">导入本机历史</button><button id="logout" class="gray">退出登录</button></div></div><div class="muted" id="syncNote" aria-live="polite"></div></section><div class="grid"><main>
 <section class="card"><h2>① 粘贴新文本</h2><textarea id="src" placeholder="从微信、Word 或 TXT 复制后粘贴……"></textarea><div class="stats"><div class="stat"><b id="cnt">0</b><span class="muted">原始条数</span></div><div class="stat"><b id="uniqueCnt">0</b><span class="muted">去重后条数</span></div><div class="stat"><b id="dupes">0</b><span class="muted">重复条数</span></div></div><label class="muted" style="display:block;margin-top:10px">视频链接（可选，粘贴抖音等视频分享链接）<input id="videoUrl" type="url" placeholder="https://..." style="display:block;margin-top:4px"></label><div class="row"><button id="save">保存为新批次</button><button class="alt" id="directCopy">清洗后直接复制</button><button class="gray" id="clear">清空输入</button></div><p class="muted">每行算一条。直接复制不会保存批次或上传；保存批次仅保留清洗后的内容。</p></section>
-<section class="card"><h2>② 选择复制范围 <span class="muted" id="meta"></span></h2><div class="fields"><label>从第几条<input id="from" type="number" min="1" value="1"></label><label>到第几条<input id="to" type="number" min="1" value="1"></label></div><div class="fields" style="margin-top:10px"><label>本次选择数量<input id="qty" type="number" min="1" value="30"></label></div><div class="row"><button id="copyNext">复制下一批（按数量）</button><button id="copy">复制指定范围（可重复）</button><button class="alt" id="all">复制全部未处理</button></div><div class="muted" id="status"></div><div class="preview" id="preview">清洗预览显示在这里。</div><h2 style="margin-top:14px">复制记录</h2><div id="history" class="muted">暂无记录</div></section>
+<section class="card"><h2>② 选择复制范围 <span class="muted" id="meta"></span></h2><div class="fields"><label>从第几条<input id="from" type="number" min="1" value="1"></label><label>到第几条<input id="to" type="number" min="1" value="1"></label></div><div class="fields" style="margin-top:10px"><label>本次选择数量<input id="qty" type="number" min="1" value="30"></label></div><div class="row"><button id="copyNext">复制所选未处理</button><button id="copy">复制指定范围（可重复）</button><button class="alt" id="all">复制全部未处理</button></div><div class="muted" id="status"></div><div class="preview" id="preview">清洗预览显示在这里。</div><h2 style="margin-top:14px">复制记录</h2><div id="history" class="muted">暂无记录</div></section>
 </main><aside class="card"><div class="row" style="justify-content:space-between;margin:0 0 10px"><h2>③ 已保存批次</h2><button class="red" id="clearAll">清除全部</button></div><input id="search" class="search" type="search" placeholder="搜索视频链接或批次名称"><div id="batches" class="muted">还没有保存的批次</div><div id="batchPager" class="row" hidden><span id="batchPageInfo" class="muted"></span><button class="alt" id="showMore" type="button">加载更多</button></div><div class="notice">未登录时仅本机保存；登录后仅将清洗后的已保存批次及操作记录同步至你的账户。原始输入不会上传。</div></aside></div></div><div id="toast" class="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <script>
@@ -36,20 +36,27 @@ function segments(ids){let out=[];for(const i of sorted(new Set(ids))){const las
 function rangeText(b){const set=doneSet(b);if(!rangeCache.has(set))rangeCache.set(set,segments(set).map(r=>r.a===r.b?String(r.a):r.a+'–'+r.b).join('、')||'尚未复制');return rangeCache.get(set)}
 function next(b){const set=doneSet(b);for(let i=1;i<=rows(b).length;i++)if(!set.has(i))return i;return rows(b).length+1}
 function current(){return data.find(b=>b.id===active)}
+let preferredQty=30,historyBatch=null,historyLength=-1;
 function displayStart(b){const i=next(b);return i<=rows(b).length?i:1}
-function select(b){active=b?.id??null;$('from').value=b?displayStart(b):1;$('to').value=b?rows(b).length:1}
+function setWindow(b,start,count){const n=rows(b).length,a=Math.max(1,Math.min(n,start)),z=Math.min(n,a+Math.max(1,count)-1);$('from').value=a;$('to').value=z;$('qty').value=z-a+1}
+function select(b){active=b?.id??null;if(b)setWindow(b,displayStart(b),preferredQty);else{$('from').value=1;$('to').value=1;$('qty').value=''}}
+function rangeChanged(){const b=current();if(!b)return detail();const a=Number($('from').value),z=Number($('to').value),n=rows(b).length;if(Number.isInteger(a)&&Number.isInteger(z)&&a>=1&&z>=a&&z<=n)preferredQty=z-a+1;detail()}
+function finishRange(){const b=current();if(!b)return;const n=rows(b).length,a=Math.min(n,Math.max(1,Math.trunc(Number($('from').value))||1)),z=Math.min(n,Math.max(a,Math.trunc(Number($('to').value))||a));$('from').value=a;$('to').value=z;rangeChanged()}
+function quantityChanged(){const b=current();if(!b)return;const q=Number($('qty').value);if(!Number.isInteger(q)||q<1)return;const n=rows(b).length,raw=Number($('from').value),a=Number.isInteger(raw)&&raw>=1&&raw<=n?raw:displayStart(b);preferredQty=q;setWindow(b,a,q);detail()}
+function finishQuantity(){if(!Number.isInteger(Number($('qty').value))||Number($('qty').value)<1){detail();return}quantityChanged()}
+
 function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function allowed(){return !busy&&(!user||ready)}
 function controls(){const a=allowed();for(const el of document.querySelectorAll('.saveLink,.editLink'))el.disabled=!a;for(const id of ['save','copyNext','copy','all','clearAll'])$(id).disabled=!a;for(const el of document.querySelectorAll('.deleteBatch'))el.disabled=!a;$('login').disabled=busy||!client;$('refresh').disabled=busy;$('migrate').disabled=busy||!ready;$('logout').disabled=busy}
 function detail(){
  const b=current();$('meta').textContent=b?'· '+b.name+' / '+rows(b).length+'条':'';
- if(!b){$('preview').textContent='先保存一个批次。';$('status').textContent='';$('history').textContent='暂无记录';return}
+ if(!b){$('preview').textContent='先保存一个批次。';$('status').textContent='';$('history').textContent='暂无记录';$('qty').value='';historyBatch=null;historyLength=-1;return}
  const n=rows(b).length,a=Number($('from').value),z=Number($('to').value);$('from').max=n;$('to').max=n;
- const valid=Number.isInteger(a)&&Number.isInteger(z)&&a>=1&&a<=z&&z<=n,set=doneSet(b);let repeated=0;
+ const valid=Number.isInteger(a)&&Number.isInteger(z)&&a>=1&&a<=z&&z<=n,set=doneSet(b);$('qty').max=Number.isInteger(a)&&a>=1&&a<=n?n-a+1:n;const quantity=valid?z-a+1:'';if(String($('qty').value)!==String(quantity))$('qty').value=quantity;let repeated=0;
  if(valid)for(let i=a;i<=z;i++)if(set.has(i))repeated++;
  $('preview').textContent=valid?b.lines.slice(a-1,z).join('\n'):'请选择有效范围。';
  $('status').textContent='指定范围可复制 '+(valid?z-a+1:0)+' 条（含已复制 '+repeated+' 条）；剩余未复制 '+(n-set.size)+' 条。已复制范围：'+rangeText(b);
- $('history').innerHTML=(b.history||[]).slice().reverse().map(h=>'已复制 '+esc(h.a)+'–'+esc(h.b)+' 条（'+esc(h.n)+'条） · '+esc(h.t)).join('<br>')||'暂无记录';
+ if(historyBatch!==b||historyLength!==(b.history||[]).length){historyBatch=b;historyLength=(b.history||[]).length;$('history').innerHTML=(b.history||[]).slice().reverse().map(h=>'已复制 '+esc(h.a)+'–'+esc(h.b)+' 条（'+esc(h.n)+'条） · '+esc(h.t)).join('<br>')||'暂无记录'}
 }
 function render(){
 const box=$('batches'),focused=document.activeElement,focusId=focused?.dataset?.linkEditor||null,sel=focusId?[focused.selectionStart,focused.selectionEnd]:null;
@@ -117,12 +124,11 @@ function scheduleCache(){if(!user)return;clearTimeout(cacheTimer);const uid=user
 function syncLabel(){if(queue().length){badge('记录待同步');note('复制记录已保存在本机，后台同步中。')}else{badge('云端已同步');note('最近同步：'+new Date().toLocaleTimeString('zh-CN'))}}
 function applyFresh(fresh,deferRender=false){
  const changed=!sameData(data,fresh)||!ready;
- const old=current(),followStart=old&&Number($('from').value)===displayStart(old),followEnd=old&&Number($('to').value)===rows(old).length;
+ const old=current(),followStart=old&&Number($('from').value)===displayStart(old),oldCount=Math.max(1,Number($('to').value)-Number($('from').value)+1)||preferredQty;
  data=fresh;
  if(changed)scheduleCache();
  const b=current();
- if(!b)select(data[0]);else if(old&&followStart)$('from').value=displayStart(b);
- if(b&&followEnd)$('to').value=rows(b).length;
+ if(!b)select(data[0]);else if(old&&followStart&&displayStart(b)!==displayStart(old))setWindow(b,displayStart(b),oldCount);
  ready=true;syncLabel();
  if(changed&&!deferRender)render();
 }
@@ -202,15 +208,14 @@ async function upload(b,id){const uid=user.id,done=doneSet(b);await checked(clie
 const lines=rows(b).map((content,i)=>({batch_id:id,user_id:uid,position:i+1,content,status:done.has(i+1)?'processed':'pending',processed_at:done.has(i+1)?new Date().toISOString():null}));
 await checked(client.from('batch_comments').upsert(lines,{onConflict:'batch_id,position',ignoreDuplicates:true}));if(done.size){const at=new Date().toISOString(),events=[];for(const r of segments(done))events.push({id:await stableId(uid+id+'import'+r.a+'-'+r.b),user_id:uid,batch_id:id,action:'copy',start_position:r.a,end_position:r.b,item_count:r.b-r.a+1,created_at:at});await checked(client.from('batch_events').upsert(events,{onConflict:'id',ignoreDuplicates:true}))}}
 let draftId=null;
-$('src').oninput=()=>{draftId=null;scheduleStats()};$('videoUrl').oninput=()=>{draftId=null};$('clear').onclick=()=>{$('src').value='';draftId=null;stats()};$('from').oninput=$('to').oninput=detail;$('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{batchLimit=25;render()},120)};$('showMore').onclick=()=>{batchLimit+=25;render()};
+$('src').oninput=()=>{draftId=null;scheduleStats()};$('videoUrl').oninput=()=>{draftId=null};$('clear').onclick=()=>{$('src').value='';draftId=null;stats()};$('from').oninput=$('to').oninput=rangeChanged;$('from').onchange=$('to').onchange=finishRange;$('qty').oninput=quantityChanged;$('qty').onchange=finishQuantity;$('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{batchLimit=25;render()},120)};$('showMore').onclick=()=>{batchLimit+=25;render()};
 $('directCopy').onclick=async()=>{const a=draftAnalysis();stats();if(!a.lines.length)return msg('请先粘贴有效文本');const button=$('directCopy');if(button.disabled)return;button.disabled=true;try{if(await clipboard(a.lines.join('\n')))msg('已直接复制 '+a.lines.length+' 条（未保存）');else msg('复制失败，请检查剪贴板权限')}finally{button.disabled=false}};
 $('save').onclick=()=>{if(!allowed())return;const source=$('src').value,linkValue=$('videoUrl').value,a=draftAnalysis();if(!a.lines.length)return msg('请先粘贴有效文本');const url=linkValue.trim(),b={id:crypto.randomUUID(),name:batchName(url),videoUrl:url,...a,doneIndices:[],ranges:[],history:[]};run(async()=>{if(user){const id=draftId||b.id;draftId=id;await upload(b,id);active=id;await reload(false,[id]);select(current()||data[0])}else{data.unshift(b);put(K,data);select(b)}if($('src').value===source&&$('videoUrl').value===linkValue){$('src').value='';$('videoUrl').value='';draftId=null}stats();render();msg('已保存 '+a.lines.length+' 条文本')})};
 async function copy(mode){
  if(!allowed())return;
- const selected=active,enteredFrom=$('from').value,enteredTo=$('to').value,hadPending=!!pendingSnapshot;applyPending(true,true);const b=current();if(!b||b.id!==selected){render();return msg('批次已变化，请重新选择')}if(mode==='range'){$('from').value=enteredFrom;$('to').value=enteredTo}
+ const selected=active,enteredFrom=$('from').value,enteredTo=$('to').value,hadPending=!!pendingSnapshot;applyPending(true,true);const b=current();if(!b||b.id!==selected){render();return msg('批次已变化，请重新选择')}if(mode==='range'||mode==='qty'){$('from').value=enteredFrom;$('to').value=enteredTo}
  const n=rows(b).length,set=doneSet(b);let a=1,z=n,limit=n;
- if(mode==='range'){a=Number($('from').value);z=Number($('to').value);if(!Number.isInteger(a)||!Number.isInteger(z)||a<1||z<a||z>n){render();return msg('请输入有效范围')}}
- else if(mode==='qty'){limit=Number($('qty').value);if(!Number.isInteger(limit)||limit<1){render();return msg('请输入有效数量')}}
+ if(mode==='range'||mode==='qty'){a=Number($('from').value);z=Number($('to').value);if(!Number.isInteger(a)||!Number.isInteger(z)||a<1||z<a||z>n){render();return msg('请输入有效范围')}}
  const ids=[];for(let i=a;i<=z&&ids.length<limit;i++)if(mode==='range'||!set.has(i))ids.push(i);
  if(!ids.length){render();return msg('该批次没有未复制内容，可选择指定范围再次复制')}
  const newly=ids.filter(i=>!set.has(i)),repeat=ids.length-newly.length;
@@ -227,7 +232,7 @@ async function copy(mode){
   }
   b.doneIndices=sorted(new Set([...set,...newly]));b.ranges=segments(b.doneIndices);b.history=b.history||[];
   for(const r of group)b.history.push({...r,n:r.b-r.a+1,t:dateLabel(at)});
-  if(active===b.id){$('from').value=displayStart(b);$('to').value=n}
+  if(active===b.id)setWindow(b,displayStart(b),preferredQty);
   if(user){scheduleCache();syncLabel();schedule(false)}
   else{try{put(K,data)}catch(e){msg('文本已复制，但本机进度保存失败')}}
   render();
