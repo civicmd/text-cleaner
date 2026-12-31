@@ -26,8 +26,15 @@ const cacheKey=()=>K+'_cloud_'+user.id;
 const rows=(b)=>Array.isArray(b.lines)?b.lines:[];
 function msg(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(msg.t);msg.t=setTimeout(()=>$('toast').classList.remove('on'),3500)}
 function note(s){$('syncNote').textContent=s}
-function clean(s){return s.trim().replace(/^(?:[▪■□•·●○◆◇]+\s*)?/,'').replace(/^(?:\d+\s*[.、．)）]\s*|[（(]\d+[）)]\s*)/,'').replace(/^\s*#+\s*|\s*#+\s*$/g,'').trim()}
-function parse(s){return s.replace(/\\r\\n|\\n|\\r/g,'\n').split(/\r\n|\n|\r/).map(clean).filter(Boolean)}
+function clean(s){
+ // Word、微信可能附带全角 #、空白、零宽字符或多组分隔符。
+ const edge=/^[\s\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF#＃﹟]+|[\s\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF#＃﹟]+$/g;
+ let value=String(s||'').replace(edge,'');
+ value=value.replace(/^(?:[▪■□•·●○◆◇]+\s*)?/,'').replace(edge,'');
+ value=value.replace(/^(?:[0-9０-９]+\s*[.、．)）]\s*|[（(][0-9０-９]+[）)]\s*)/,'').replace(edge,'');
+ return value;
+}
+function parse(s){return s.replace(/\\r\\n|\\n|\\r/g,'\n').split(/\r\n|[\n\r\u000B\u000C\u0085\u2028\u2029]/).map(clean).filter(Boolean)}
 function analyze(s){const raw=parse(s),seen=new Set(),lines=[];for(const line of raw){const key=line.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();if(!seen.has(key)){seen.add(key);lines.push(line)}}return {lines,originalCount:raw.length,duplicateCount:raw.length-lines.length}}
 function covered(b){const set=new Set();for(const r of b.ranges||[])for(let i=Math.max(1,+r.a);i<=Math.min(rows(b).length,+r.b);i++)set.add(i);return [...set]}
 function doneSet(b){const source=Array.isArray(b.doneIndices)?b.doneIndices:b.ranges,old=doneCache.get(b);if(old&&old.source===source&&old.n===rows(b).length)return old.set;const set=new Set((Array.isArray(b.doneIndices)?b.doneIndices:covered(b)).map(Number).filter(i=>Number.isInteger(i)&&i>=1&&i<=rows(b).length));doneCache.set(b,{source,n:rows(b).length,set});return set}
